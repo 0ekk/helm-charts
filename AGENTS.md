@@ -44,7 +44,10 @@ Source chart:
    pre-releases) within the chart's current major version, bumping
    `appVersion` to match and `version` by the same granularity (patch bump
    upstream → patch bump chart; minor → minor). A newer upstream major only
-   emits a `::warning::`; it is never bumped automatically.
+   emits a `::warning::`; it is never bumped automatically. If the chart
+   deploys the bare app version as an image tag, set
+   `0ekk.github.io/upstream-image` to its image repository (without a tag).
+   The bump then waits until that repository lists the exact version.
 
 Provisioned chart: just `charts/<name>/provision.sh`, executable, taking one
 argument (the output directory) and producing one packaged `.tgz` there.
@@ -105,6 +108,7 @@ shellcheck scripts/*.sh charts/*/provision.sh
 ```
 
 `scripts/build.sh` needs `helm`, `kubeconform`, and `yq` on PATH.
+`scripts/bump.sh` uses `skopeo` and `jq` to check annotated image repositories.
 `charts/code-server/provision.sh` needs network access to `github.com`.
 
 ## Git

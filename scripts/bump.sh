@@ -33,6 +33,16 @@ for chart_yaml in charts/*/Chart.yaml; do
   new_app="${latest_in_major#v}"
   [[ "$new_app" != "$current_app" ]] || continue
 
+  upstream_image="$(yq '.annotations["0ekk.github.io/upstream-image"] // ""' "$chart_yaml")"
+  if [[ -n "$upstream_image" ]]; then
+    # Keep registry/JSON errors fatal. Only a successful lookup can defer a bump.
+    image_tags="$(skopeo list-tags "docker://${upstream_image}" | jq -r '.Tags[]')"
+    if ! grep -Fxq -- "$new_app" <<< "$image_tags"; then
+      echo "Deferring ${chart_yaml}: image ${upstream_image}:${new_app} is not published yet" >&2
+      continue
+    fi
+  fi
+
   new_chart="$(next_chart_version "$current_chart" "$current_app" "$new_app")"
 
   yq -i ".appVersion = \"${new_app}\" | .version = \"${new_chart}\"" "$chart_yaml"

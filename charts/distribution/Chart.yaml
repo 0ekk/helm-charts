@@ -2,9 +2,10 @@ apiVersion: v2
 name: distribution
 description: A Helm chart for distribution/distribution (OCI registry v3)
 type: application
-version: 0.1.1
+version: 0.1.2
 appVersion: "3.1.2"
 sources:
   - https://github.com/distribution/distribution
 annotations:
   0ekk.github.io/upstream-repo: distribution/distribution
+  0ekk.github.io/upstream-image: docker.io/library/registry

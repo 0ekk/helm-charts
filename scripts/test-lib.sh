@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=scripts/lib.sh
 source lib.sh
 
 assert_eq() {
@@ -61,5 +62,53 @@ fixture_commit 1700000000
 git -C "$pages" mv demo-1.0.0.tgz demo/
 fixture_commit 1750000000
 assert_eq "demo-1.0.0.tgz" "$(expired_packages "$pages" 1650000000)" "expired_packages skips newest and recent, ignores moves"
+
+# Exercise bump.sh with independently controlled Git and container registry tags.
+bump_repo="$tmp/bump"
+mkdir -p "$bump_repo"/{scripts,bin,charts/demo}
+cp bump.sh lib.sh "$bump_repo/scripts/"
+chart_yaml="$bump_repo/charts/demo/Chart.yaml"
+cat > "$chart_yaml" <<'YAML'
+version: 1.2.3
+appVersion: "3.1.2"
+annotations:
+  0ekk.github.io/upstream-repo: example/demo
+  0ekk.github.io/upstream-image: registry.example.com/demo
+YAML
+cat > "$bump_repo/bin/git" <<'SH'
+#!/usr/bin/env bash
+echo 'abc123 refs/tags/v3.1.3'
+SH
+cat > "$bump_repo/bin/skopeo" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == "list-tags docker://registry.example.com/demo" ]] || exit 1
+cat "$IMAGE_TAGS"
+SH
+chmod +x "$bump_repo/bin/"*
+run_bump() {
+  PATH="$bump_repo/bin:$PATH" IMAGE_TAGS="$bump_repo/tags.json" "$bump_repo/scripts/bump.sh"
+}
+
+cp "$chart_yaml" "$bump_repo/original.yaml"
+echo '{"Tags":["3.1.2","3.1.30"]}' > "$bump_repo/tags.json"
+changed="$(run_bump)"
+assert_eq "" "$changed" "an unpublished image produces no changed path"
+cmp "$chart_yaml" "$bump_repo/original.yaml"
+rm "$bump_repo/tags.json"
+if run_bump > /dev/null 2>&1; then
+  echo "FAIL: bump succeeded after the registry lookup failed" >&2
+  exit 1
+fi
+cmp "$chart_yaml" "$bump_repo/original.yaml"
+echo '{"Tags":["3.1.2","3.1.3"]}' > "$bump_repo/tags.json"
+changed="$(run_bump)"
+assert_eq "charts/demo/Chart.yaml" "$changed" "a published image allows the deferred bump"
+assert_eq "3.1.3 1.2.4" "$(yq '.appVersion + " " + .version' "$chart_yaml")" "the deferred bump advances both versions once"
+changed="$(run_bump)"
+assert_eq "" "$changed" "a repeated bump is idempotent"
+yq 'del(.annotations["0ekk.github.io/upstream-image"])' "$bump_repo/original.yaml" > "$chart_yaml"
+rm "$bump_repo/tags.json"
+changed="$(run_bump)"
+assert_eq "charts/demo/Chart.yaml" "$changed" "charts without an upstream image use Git tags alone"
 
 echo "All tests passed."

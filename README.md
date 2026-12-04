@@ -28,9 +28,11 @@ versions are immutable. A version is removed one year after it was
 published, except each chart's newest version, which is always kept.
 
 On the daily/manual runs, charts annotated with an upstream repo (see
-`AGENTS.md`) are checked for a newer stable upstream release and bumped
-automatically, committed to `main` via the GitHub API before validation and
-publishing proceed.
+`AGENTS.md`) are checked for a newer stable upstream release. For
+`distribution`, the matching version must also appear in the Docker Hub
+`library/registry` tags. If the image is still pending, the next scheduled
+or manual run checks again. Validated bumps are committed to `main` via
+the GitHub API before publishing.
 
 See `AGENTS.md` for the repo layout and how to add a chart, and
 `docs/plan/2026-09-18-helm-charts-repo.md` for the full design rationale.
