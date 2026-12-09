@@ -11,5 +11,5 @@ helm repo update
 
 | Chart | Versions published |
 |---|---|
-| code-server | 27 |
+| code-server | 28 |
 | distribution | 4 |
